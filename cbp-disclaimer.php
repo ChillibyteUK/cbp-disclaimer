@@ -65,6 +65,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 			'accept_label'       => 'Accept',
 			'decline_label'      => 'Decline',
 			'opt_in_label'       => '',
+			'cookie_version'     => 1,
 		);
 
 		// -------------------------------------------------------------------------
@@ -87,6 +88,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 				'accept_label'       => 'Accept',
 				'decline_label'      => 'Decline',
 				'opt_in_label'       => '',
+				'cookie_version'     => 1,
 			);
 			add_option( 'cb_disclaimer_options', $defaults );
 		}
@@ -104,6 +106,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 		public function __construct() {
 			add_action( 'admin_menu', array( $this, 'add_admin_menu' ) );
 			add_action( 'admin_init', array( $this, 'settings_init' ) );
+			add_action( 'admin_post_cb_disclaimer_invalidate', array( $this, 'handle_invalidate' ) );
 			add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_assets' ) );
 			add_action( 'wp_footer', array( $this, 'maybe_render_dialog' ) );
 		}
@@ -197,6 +200,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 					'cookieName'     => sanitize_key( $opts['cookie_name'] ),
 					'cookieDuration' => absint( $opts['cookie_duration'] ),
 					'rejectUrl'      => esc_url( $opts['reject_url'] ),
+					'cookieVersion'  => absint( $opts['cookie_version'] ),
 				)
 			);
 		}
@@ -385,6 +389,10 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 			$clean['decline_label']      = isset( $input['decline_label'] ) ? sanitize_text_field( $input['decline_label'] ) : 'Decline';
 			$clean['opt_in_label']       = isset( $input['opt_in_label'] ) ? sanitize_text_field( $input['opt_in_label'] ) : '';
 
+			// cookie_version is not set via the form; preserve the existing value.
+			$current                    = get_option( $this->option_name, array() );
+			$clean['cookie_version']    = isset( $current['cookie_version'] ) ? absint( $current['cookie_version'] ) : 1;
+
 			// Duration must be at least 1 day.
 			if ( $clean['cookie_duration'] < 1 ) {
 				$clean['cookie_duration'] = 1;
@@ -541,6 +549,37 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 		}
 
 		// -------------------------------------------------------------------------
+		// Admin — invalidate cookies
+		// -------------------------------------------------------------------------
+
+		/**
+		 * Handle the "Invalidate Cookies" action.
+		 *
+		 * @return void
+		 */
+		public function handle_invalidate() {
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_die( 'Unauthorized' );
+			}
+
+			check_admin_referer( 'cb_disclaimer_invalidate' );
+
+			$current                        = get_option( $this->option_name, array() );
+			$current['cookie_version']      = isset( $current['cookie_version'] ) ? absint( $current['cookie_version'] ) + 1 : 2;
+			update_option( $this->option_name, $current );
+
+			$redirect = add_query_arg(
+				array(
+					'page'         => 'cbp-disclaimer',
+					'invalidation' => 'done',
+				),
+				admin_url( 'options-general.php' )
+			);
+			wp_safe_redirect( $redirect );
+			exit;
+		}
+
+		// -------------------------------------------------------------------------
 		// Admin — options page
 		// -------------------------------------------------------------------------
 
@@ -553,15 +592,45 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 			if ( ! current_user_can( 'manage_options' ) ) {
 				return;
 			}
+
+			$opts = $this->get_options();
 			?>
 			<div class="wrap">
 				<h1>CB Disclaimer</h1>
+
+				<?php if ( isset( $_GET['invalidation'] ) && 'done' === $_GET['invalidation'] ) : // phpcs:ignore WordPress.Security.NonceVerification.Recommended ?>
+				<div class="notice notice-success is-dismissible">
+					<p><?php esc_html_e( 'All client cookies have been invalidated. Returning visitors will need to accept the disclaimer again.', 'cbp-disclaimer' ); ?></p>
+				</div>
+				<?php endif; ?>
+
 				<form action="options.php" method="post">
 					<?php
 					settings_fields( 'cb_disclaimer' );
 					do_settings_sections( 'cbp-disclaimer' );
 					submit_button( 'Save Settings' );
 					?>
+				</form>
+
+				<hr style="margin: 2rem 0;">
+
+				<h2><?php esc_html_e( 'Cookie Management', 'cbp-disclaimer' ); ?></h2>
+				<p>
+					<?php
+					printf(
+						/* translators: %d is the current cookie version number. */
+						esc_html__( 'Current cookie version: %d', 'cbp-disclaimer' ),
+						absint( $opts['cookie_version'] )
+					);
+					?>
+				</p>
+				<form action="<?php echo esc_url( admin_url( 'admin-post.php' ) ); ?>" method="post">
+					<?php wp_nonce_field( 'cb_disclaimer_invalidate' ); ?>
+					<input type="hidden" name="action" value="cb_disclaimer_invalidate">
+					<?php submit_button( 'Invalidate All Cookies', 'delete', 'submit', false ); ?>
+					<p class="description">
+						<?php esc_html_e( 'Increments the cookie version so all existing client cookies are considered stale. Visitors will see the disclaimer popup on their next visit.', 'cbp-disclaimer' ); ?>
+					</p>
 				</form>
 			</div>
 			<?php

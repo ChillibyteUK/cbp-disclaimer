@@ -5,6 +5,7 @@
  *   cookieName     {string}  e.g. "cb_disclaimer_accepted"
  *   cookieDuration {number}  days until the cookie expires
  *   rejectUrl      {string}  URL to redirect to on decline (empty = history.back())
+ *   cookieVersion  {number}  current version; cookies with a stale version are treated as not accepted
  */
 ( function () {
 	'use strict';
@@ -80,6 +81,7 @@
 		const name     = config.cookieName     || 'cb_disclaimer_accepted';
 		const duration = parseInt( config.cookieDuration, 10 ) || 365;
 		const reject   = config.rejectUrl      || '';
+		const version  = parseInt( config.cookieVersion, 10 ) || 1;
 
 		const dialog  = document.getElementById( 'cbp-disclaimer-dialog' );
 		const btnAccept  = document.getElementById( 'cbp-disclaimer-accept' );
@@ -122,8 +124,24 @@
 				updateAcceptState();
 			}
 
-		// Already accepted — do nothing.
-		if ( getCookie( name ) === '1' ) {
+		// Check whether the cookie holds a valid accepted state for the current version.
+		// Cookie format: "1|<version>" (new) or "1" (old, treated as version 1).
+		function isAccepted() {
+			const raw = getCookie( name );
+			if ( raw === null ) {
+				return false;
+			}
+
+			const parts = raw.split( '|' );
+			if ( parts.length === 1 ) {
+				// Legacy cookie (no version) — only valid if version is still 1.
+				return parts[ 0 ] === '1' && version === 1;
+			}
+
+			return parts[ 0 ] === '1' && parseInt( parts[ 1 ], 10 ) === version;
+		}
+
+		if ( isAccepted() ) {
 			return;
 		}
 
@@ -156,7 +174,7 @@
 
 		// ── Accept ──────────────────────────────────────────────────────────────
 		btnAccept.addEventListener( 'click', function () {
-			setCookie( name, '1', duration );
+			setCookie( name, '1|' + version, duration );
 			dialog.close();
 		} );
 
