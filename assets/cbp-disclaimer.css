@@ -20,7 +20,8 @@
 	box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
 	width: min(640px, 92vw);
 	max-height: 80vh;
-	overflow-y: auto;
+	overflow: hidden;
+	overscroll-behavior: contain;
 
 	/* centre on older browsers that don't auto-centre modal dialogs */
 	position: fixed;
@@ -40,6 +41,14 @@
 	line-height: 1.6;
 	max-height: 40vh;
 	overflow-y: auto;
+	overscroll-behavior: contain;
+	-webkit-overflow-scrolling: touch;
+}
+
+/* Prevent background page scroll while the modal is open. */
+html.cbp-disclaimer-open,
+body.cbp-disclaimer-open {
+	overflow: hidden;
 }
 
 /* ── Ensure dialog is hidden before JS calls showModal() ────────────────── */

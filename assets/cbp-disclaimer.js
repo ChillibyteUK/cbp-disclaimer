@@ -9,6 +9,8 @@
 ( function () {
 	'use strict';
 
+	let pageScrollY = 0;
+
 	// ── Helpers ────────────────────────────────────────────────────────────────
 
 	/**
@@ -42,6 +44,35 @@
 			'; SameSite=Lax';
 	}
 
+	/**
+	 * Lock/unlock page scroll while the modal is open.
+	 * Uses fixed-body fallback so wheel scrolling cannot move the background.
+	 *
+	 * @param {boolean} shouldLock
+	 */
+	function lockPageScroll( shouldLock ) {
+		if ( shouldLock ) {
+			pageScrollY = window.scrollY || window.pageYOffset || 0;
+			document.documentElement.classList.add( 'cbp-disclaimer-open' );
+			document.body.classList.add( 'cbp-disclaimer-open' );
+			document.body.style.position = 'fixed';
+			document.body.style.top = '-' + pageScrollY + 'px';
+			document.body.style.left = '0';
+			document.body.style.right = '0';
+			document.body.style.width = '100%';
+			return;
+		}
+
+		document.documentElement.classList.remove( 'cbp-disclaimer-open' );
+		document.body.classList.remove( 'cbp-disclaimer-open' );
+		document.body.style.position = '';
+		document.body.style.top = '';
+		document.body.style.left = '';
+		document.body.style.right = '';
+		document.body.style.width = '';
+		window.scrollTo( 0, pageScrollY );
+	}
+
 	// ── Init ───────────────────────────────────────────────────────────────────
 
 	document.addEventListener( 'DOMContentLoaded', function () {
@@ -53,10 +84,34 @@
 		const dialog  = document.getElementById( 'cbp-disclaimer-dialog' );
 		const btnAccept  = document.getElementById( 'cbp-disclaimer-accept' );
 		const btnDecline = document.getElementById( 'cbp-disclaimer-decline' );
+			const content = dialog ? dialog.querySelector( '.cbp-disclaimer-content' ) : null;
 
 		if ( ! dialog || ! btnAccept || ! btnDecline ) {
 			return;
 		}
+
+		function hasReachedEnd( el ) {
+			if ( ! el ) {
+				return true;
+			}
+			const remaining = el.scrollHeight - el.scrollTop - el.clientHeight;
+			return remaining <= 2;
+		}
+
+		function updateAcceptState() {
+			btnAccept.disabled = ! hasReachedEnd( content );
+		}
+
+			function handleDialogWheel( event ) {
+				if ( ! content || content.scrollHeight <= content.clientHeight ) {
+					return;
+				}
+
+				const deltaMultiplier = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? content.clientHeight : 1;
+				content.scrollTop += event.deltaY * deltaMultiplier;
+				event.preventDefault();
+				updateAcceptState();
+			}
 
 		// Already accepted — do nothing.
 		if ( getCookie( name ) === '1' ) {
@@ -67,6 +122,23 @@
 		// showModal(), the browser-managed ::backdrop blocks all pointer events
 		// behind it automatically — no extra JS required.
 		dialog.showModal();
+		lockPageScroll( true );
+		updateAcceptState();
+
+		if ( content ) {
+			content.addEventListener( 'scroll', updateAcceptState, { passive: true } );
+			window.addEventListener( 'resize', updateAcceptState, { passive: true } );
+		}
+			dialog.addEventListener( 'wheel', handleDialogWheel, { passive: false } );
+
+		dialog.addEventListener( 'close', function () {
+			lockPageScroll( false );
+				dialog.removeEventListener( 'wheel', handleDialogWheel );
+			if ( content ) {
+				content.removeEventListener( 'scroll', updateAcceptState );
+				window.removeEventListener( 'resize', updateAcceptState );
+			}
+		} );
 
 		// Prevent Escape key from closing the dialog (forces explicit choice).
 		dialog.addEventListener( 'cancel', function ( e ) {
@@ -81,6 +153,7 @@
 
 		// ── Decline ─────────────────────────────────────────────────────────────
 		btnDecline.addEventListener( 'click', function () {
+			lockPageScroll( false );
 			if ( reject ) {
 				window.location.href = reject;
 			} else {

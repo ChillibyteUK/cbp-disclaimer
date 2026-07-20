@@ -210,7 +210,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 			}
 
 			$opts          = $this->get_options();
-			$content       = wp_kses_post( $opts['disclaimer_content'] );
+			$content       = wpautop( wp_kses_post( $opts['disclaimer_content'] ) );
 			$accept_label  = esc_html( $opts['accept_label'] );
 			$decline_label = esc_html( $opts['decline_label'] );
 			?>
@@ -226,7 +226,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 						<button id="cbp-disclaimer-decline" type="button" class="btn btn-outline-secondary">
 							<?php echo $decline_label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped via esc_html above. ?>
 						</button>
-						<button id="cbp-disclaimer-accept" type="button" class="btn btn-primary">
+						<button id="cbp-disclaimer-accept" type="button" class="btn btn-primary" disabled>
 							<?php echo $accept_label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped via esc_html above. ?>
 						</button>
 					</div>
