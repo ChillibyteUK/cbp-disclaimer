@@ -64,6 +64,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 			'reject_url'         => '',
 			'accept_label'       => 'Accept',
 			'decline_label'      => 'Decline',
+			'opt_in_label'       => '',
 		);
 
 		// -------------------------------------------------------------------------
@@ -85,6 +86,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 				'reject_url'         => '',
 				'accept_label'       => 'Accept',
 				'decline_label'      => 'Decline',
+				'opt_in_label'       => '',
 			);
 			add_option( 'cb_disclaimer_options', $defaults );
 		}
@@ -213,6 +215,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 			$content       = wpautop( wp_kses_post( $opts['disclaimer_content'] ) );
 			$accept_label  = esc_html( $opts['accept_label'] );
 			$decline_label = esc_html( $opts['decline_label'] );
+			$opt_in_label  = esc_html( $opts['opt_in_label'] );
 			?>
 			<dialog id="cbp-disclaimer-dialog" aria-modal="true" aria-labelledby="cbp-disclaimer-title">
 				<div class="cbp-disclaimer-inner">
@@ -222,6 +225,14 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 					<div class="cbp-disclaimer-content mb-4">
 						<?php echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized via wp_kses_post above. ?>
 					</div>
+					<?php if ( $opt_in_label ) : ?>
+					<div class="cbp-disclaimer-opt-in mb-3">
+						<label class="cbp-disclaimer-opt-in-label">
+							<input type="checkbox" id="cbp-disclaimer-opt-in" class="cbp-disclaimer-opt-in-input">
+							<?php echo $opt_in_label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped via esc_html above. ?>
+						</label>
+					</div>
+					<?php endif; ?>
 					<div class="cbp-disclaimer-actions d-flex gap-2 justify-content-end">
 						<button id="cbp-disclaimer-decline" type="button" class="btn btn-outline-secondary">
 							<?php echo $decline_label; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped via esc_html above. ?>
@@ -345,6 +356,14 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 				'cbp-disclaimer',
 				'cb_disclaimer_content'
 			);
+
+			add_settings_field(
+				'opt_in_label',
+				'Opt-in Checkbox Label',
+				array( $this, 'field_opt_in_label' ),
+				'cbp-disclaimer',
+				'cb_disclaimer_content'
+			);
 		}
 
 		/**
@@ -364,6 +383,7 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 			$clean['disclaimer_content'] = isset( $input['disclaimer_content'] ) ? wp_kses_post( $input['disclaimer_content'] ) : '';
 			$clean['accept_label']       = isset( $input['accept_label'] ) ? sanitize_text_field( $input['accept_label'] ) : 'Accept';
 			$clean['decline_label']      = isset( $input['decline_label'] ) ? sanitize_text_field( $input['decline_label'] ) : 'Decline';
+			$clean['opt_in_label']       = isset( $input['opt_in_label'] ) ? sanitize_text_field( $input['opt_in_label'] ) : '';
 
 			// Duration must be at least 1 day.
 			if ( $clean['cookie_duration'] < 1 ) {
@@ -501,6 +521,22 @@ if ( ! class_exists( 'CBDisclaimer' ) ) {
 				name="<?php echo esc_attr( $this->option_name ); ?>[decline_label]"
 				value="<?php echo esc_attr( $opts['decline_label'] ); ?>"
 				class="regular-text">
+			<?php
+		}
+
+		/**
+		 * Render opt-in checkbox label field.
+		 *
+		 * @return void
+		 */
+		public function field_opt_in_label() {
+			$opts = $this->get_options();
+			?>
+			<input type="text" id="cb_disclaimer_opt_in_label"
+				name="<?php echo esc_attr( $this->option_name ); ?>[opt_in_label]"
+				value="<?php echo esc_attr( $opts['opt_in_label'] ); ?>"
+				class="regular-text">
+			<p class="description">If provided, a checkbox with this label appears above the buttons. It must be ticked before the Accept button can be used. Leave blank to skip the opt-in.</p>
 			<?php
 		}
 

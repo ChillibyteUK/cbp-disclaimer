@@ -45,6 +45,26 @@
 	-webkit-overflow-scrolling: touch;
 }
 
+/* ── Opt-in checkbox ──────────────────────────────────────────────────────── */
+.cbp-disclaimer-opt-in {
+	border-top: 1px solid #dee2e6;
+	padding-top: 1rem;
+}
+
+.cbp-disclaimer-opt-in-label {
+	display: flex;
+	align-items: flex-start;
+	gap: 0.5rem;
+	font-size: 0.9rem;
+	cursor: pointer;
+	line-height: 1.4;
+}
+
+.cbp-disclaimer-opt-in-input {
+	margin-top: 0.15rem;
+	flex-shrink: 0;
+}
+
 /* Prevent background page scroll while the modal is open. */
 html.cbp-disclaimer-open,
 body.cbp-disclaimer-open {

@@ -85,6 +85,7 @@
 		const btnAccept  = document.getElementById( 'cbp-disclaimer-accept' );
 		const btnDecline = document.getElementById( 'cbp-disclaimer-decline' );
 			const content = dialog ? dialog.querySelector( '.cbp-disclaimer-content' ) : null;
+		const optIn = document.getElementById( 'cbp-disclaimer-opt-in' );
 
 		if ( ! dialog || ! btnAccept || ! btnDecline ) {
 			return;
@@ -98,9 +99,17 @@
 			return remaining <= 2;
 		}
 
-		function updateAcceptState() {
-			btnAccept.disabled = ! hasReachedEnd( content );
+		function isOptInChecked() {
+			return ! optIn || optIn.checked;
 		}
+
+		function updateAcceptState() {
+			btnAccept.disabled = ! ( hasReachedEnd( content ) && isOptInChecked() );
+		}
+
+			if ( optIn ) {
+				optIn.addEventListener( 'change', updateAcceptState );
+			}
 
 			function handleDialogWheel( event ) {
 				if ( ! content || content.scrollHeight <= content.clientHeight ) {
